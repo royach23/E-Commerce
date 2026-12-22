@@ -1,4 +1,5 @@
 from ..models.product import Product
+from ..recommender import invalidate_recommendation_caches
 from fastapi import HTTPException, status, Response
 from ..utils import redis, s3 as s3_utils
 import json
@@ -28,6 +29,7 @@ def invalidate_product_caches():
             redis.redis_client.delete("all_products")
     except Exception as e:
         logger.error(f"Redis error during delete: {e}")
+    invalidate_recommendation_caches()
 
 def _with_presigned_image(data: dict):
     return Product.from_dict({**data, "image": s3_utils.generate_presigned_get_url(data.get("image"))})

@@ -32,6 +32,11 @@ export const ProductService = {
     }
   },
 
+  async getRecommendedIds(): Promise<number[]> {
+    const { data } = await api.get<number[]>('/recommendations/me/ids');
+    return data;
+  },
+
   async getProductById(productId: number): Promise<Product> {
     try {
       const response = await api.get(`${PRODUCT_URL}/${productId}`);

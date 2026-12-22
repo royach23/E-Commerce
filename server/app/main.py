@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from .routers import user_router, product_router, transaction_router
+from .routers import user_router, product_router, transaction_router, recommendation_router
 from .middlewares.errorHandler import ErrorHandlerMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -22,3 +22,4 @@ app.add_middleware(ErrorHandlerMiddleware)
 app.include_router(user_router)
 app.include_router(product_router)
 app.include_router(transaction_router)
+app.include_router(recommendation_router)

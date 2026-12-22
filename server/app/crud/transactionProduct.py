@@ -1,4 +1,6 @@
+from ..models.transaction import Transaction
 from ..models.transactionProduct import TransactionProduct
+from ..recommender import invalidate_recommendation_caches
 from .transaction import presign_transaction_products
 from fastapi import HTTPException, status, Response
 from sqlalchemy.orm import joinedload
@@ -22,6 +24,9 @@ async def createTransactionProduct(transactionProduct, db):
     db.add(new_transaction_product)
     db.commit()
     db.refresh(new_transaction_product)
+    owner = db.query(Transaction.user_id).filter(Transaction.transaction_id == new_transaction_product.transaction_id).first()
+    if owner:
+        invalidate_recommendation_caches(user_id=owner[0], invalidate_model=False)
     return new_transaction_product
 
 async def deleteTransactionProduct(transaction_id: int, product_id: int, db):
@@ -30,6 +35,9 @@ async def deleteTransactionProduct(transaction_id: int, product_id: int, db):
     if delete_transaction_product_result == None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"product or transaction with such id does not exist")
     else:
+        owner = db.query(Transaction.user_id).filter(Transaction.transaction_id == transaction_id).first()
         delete_transaction_product.delete(synchronize_session=False)
         db.commit()
+        if owner:
+            invalidate_recommendation_caches(user_id=owner[0], invalidate_model=False)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -208,6 +208,7 @@ def make_product(
     category: Category = Category.WINTER,
     sizes: Optional[List[Size]] = None,
     image: str = "products/cozy-wool.jpg",
+    tags: Optional[List[str]] = None,
 ) -> Product:
     kwargs: Dict[str, Any] = dict(
         name=name,
@@ -217,6 +218,7 @@ def make_product(
         category=category,
         sizes=sizes if sizes is not None else [Size.SMALL, Size.MEDIUM],
         image=image,
+        tags=tags if tags is not None else [],
     )
     if product_id is not None:
         kwargs["product_id"] = product_id
