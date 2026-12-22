@@ -52,7 +52,7 @@ async def createTransaction(transaction, db):
             detail="Incomplete user profile. Please provide your name, phone number, and address before placing an order."
         )
 
-    tx_data = transaction.dict() if hasattr(transaction, 'dict') else dict(transaction)
+    tx_data = transaction.model_dump() if hasattr(transaction, 'model_dump') else dict(transaction)
     tx_data['address'] = shipping_address
 
     new_transaction = Transaction(**tx_data, order_status=OrderStatus.PENDING.value)
@@ -82,7 +82,7 @@ async def update(transaction_id: int, transaction, db):
             status_code=status.HTTP_404_NOT_FOUND, 
             detail=f'Transaction with id {transaction_id} does not exist'
         )
-    update_data = transaction.dict() if hasattr(transaction, 'dict') else dict(transaction)
+    update_data = transaction.model_dump() if hasattr(transaction, 'model_dump') else dict(transaction)
     query.update(update_data, synchronize_session=False)
     db.commit()
     return query.first()

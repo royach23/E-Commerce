@@ -72,7 +72,7 @@ async def getProductById(product_id: int, db):
     return _with_presigned_image(product.to_dict())
 
 async def createProduct(product, db):
-    product_data = product.dict(exclude_unset=True) if hasattr(product, 'dict') else dict(product)
+    product_data = product.model_dump(exclude_unset=True) if hasattr(product, 'model_dump') else dict(product)
     # Ensure auto-incrementing ID is not overridden by None
     if "product_id" in product_data and product_data["product_id"] is None:
         del product_data["product_id"]
@@ -116,7 +116,7 @@ async def update(product_id: int, product, db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'Product with id {product_id} does not exist')
     
     old_image = existing.image
-    update_data = product.dict(exclude_unset=True) if hasattr(product, 'dict') else dict(product)
+    update_data = product.model_dump(exclude_unset=True) if hasattr(product, 'model_dump') else dict(product)
     update_data.pop("product_id", None)
     if "image" in update_data and update_data["image"] is not None:
         try:

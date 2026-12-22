@@ -53,6 +53,22 @@ services:
     command: ["python", "-m", "scripts.populate_data"]
     restart: "no"
 
+  server-test:
+    build:
+      context: ./server/
+      dockerfile: ./Dockerfile.test
+    profiles: ["test"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - TC_HOST=host.docker.internal
+      - TESTCONTAINERS_RYUK_DISABLED=true
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./server/:/app:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ["pytest", "-v", "-p", "no:cacheprovider"]
+
   db:
     image: postgres:15-alpine
     volumes:

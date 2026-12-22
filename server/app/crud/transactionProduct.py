@@ -18,7 +18,7 @@ async def getTransactionProductById(transaction_id: int, product_id: int, db):
     return transactionProduct
 
 async def createTransactionProduct(transactionProduct, db):
-    new_transaction_product = TransactionProduct(**transactionProduct.dict())
+    new_transaction_product = TransactionProduct(**transactionProduct.model_dump())
     db.add(new_transaction_product)
     db.commit()
     db.refresh(new_transaction_product)
