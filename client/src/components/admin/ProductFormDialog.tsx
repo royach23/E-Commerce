@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -18,13 +18,15 @@ import {
   Button,
   Grid2,
   Chip,
-  CircularProgress
+  CircularProgress,
+  Alert
 } from '@mui/material';
+import { CloudUpload as CloudUploadIcon, Image as ImageIcon } from '@mui/icons-material';
 import { Product } from '../../types/Product';
+import { ProductService } from '../../services/ProductService';
 
 const CATEGORIES = ['Casual', 'Winter', 'Formal', 'Sports'];
 const SIZES = ['S', 'M', 'L', 'XL'];
-const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=500&auto=format&fit=crop&q=60';
 
 interface ProductFormDialogProps {
   open: boolean;
@@ -41,6 +43,7 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
   onClose,
   onSave
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -48,36 +51,99 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
     category: 'Casual',
     sizes: ['M'] as string[],
     inStock: true,
-    image: DEFAULT_IMAGE
+    image: ''
   });
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (product) {
-      setFormData({
-        name: product.name,
-        description: product.description,
-        price: String(product.price),
-        category: product.category || 'Casual',
-        sizes: product.sizes && product.sizes.length > 0 ? product.sizes : ['M'],
-        inStock: product.inStock,
-        image: product.image || DEFAULT_IMAGE
-      });
-    } else {
-      setFormData({
-        name: '',
-        description: '',
-        price: '',
-        category: 'Casual',
-        sizes: ['M'],
-        inStock: true,
-        image: DEFAULT_IMAGE
-      });
-    }
+    setPendingFile(null);
+    setUploadError(null);
+    setUploading(false);
+    setFormData(
+      product
+        ? {
+            name: product.name,
+            description: product.description,
+            price: String(product.price),
+            category: product.category || 'Casual',
+            sizes: product.sizes?.length ? product.sizes : ['M'],
+            inStock: product.inStock,
+            image: product.image || ''
+          }
+        : {
+            name: '',
+            description: '',
+            price: '',
+            category: 'Casual',
+            sizes: ['M'],
+            inStock: true,
+            image: ''
+          }
+    );
   }, [product, open]);
+
+  useEffect(() => {
+    if (!pendingFile) {
+      setImagePreview(product?.image || '');
+      return;
+    }
+    const url = URL.createObjectURL(pendingFile);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pendingFile, product]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const imageItem = Array.from(e.clipboardData?.items || []).find((i) => i.type.startsWith('image/'));
+      const file = imageItem?.getAsFile();
+      if (file) {
+        e.preventDefault();
+        setUploadError(null);
+        setPendingFile(file);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [open]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please select a valid image file (JPEG, PNG, WebP, or GIF).');
+      return;
+    }
+    setUploadError(null);
+    setPendingFile(file);
+  };
 
   const handleSubmit = async () => {
     const priceNum = parseFloat(formData.price);
     if (!formData.name.trim() || !formData.description.trim() || isNaN(priceNum) || priceNum <= 0) {
+      return;
+    }
+
+    let image = formData.image.trim();
+    if (pendingFile) {
+      setUploadError(null);
+      setUploading(true);
+      try {
+        image = await ProductService.uploadProductImage(pendingFile);
+      } catch (err: any) {
+        setUploadError(err?.response?.data?.detail || err?.message || 'Failed to upload image.');
+        setUploading(false);
+        return;
+      }
+      setUploading(false);
+    }
+
+    if (!image) {
+      setUploadError('Please upload or paste a product photo.');
       return;
     }
 
@@ -88,9 +154,12 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
       category: formData.category,
       sizes: formData.sizes,
       inStock: formData.inStock,
-      image: formData.image.trim() || DEFAULT_IMAGE
+      image
     });
   };
+
+  const hasPhoto = Boolean(pendingFile || formData.image);
+  const busy = loading || uploading;
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
@@ -160,27 +229,57 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
             </Select>
           </FormControl>
 
-          <TextField
-            label="Image URL"
-            fullWidth
-            value={formData.image}
-            onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-            helperText="Enter a publicly accessible image URL"
-          />
-
-          {formData.image && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Typography variant="body2" color="text.secondary">Preview:</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            {imagePreview ? (
               <Box
                 component="img"
-                src={formData.image}
+                src={imagePreview}
                 alt="Preview"
-                sx={{ width: 70, height: 70, objectFit: 'cover', borderRadius: 2, border: '1px solid #ccc' }}
-                onError={(e: any) => {
-                  e.target.src = 'https://placehold.co/100x100?text=Invalid+Image';
-                }}
+                sx={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 2, border: '1px solid #ccc' }}
               />
+            ) : (
+              <Box
+                sx={{
+                  width: 80,
+                  height: 80,
+                  borderRadius: 2,
+                  border: '1px dashed #ccc',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'text.disabled'
+                }}
+              >
+                <ImageIcon fontSize="large" />
+              </Box>
+            )}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                style={{ display: 'none' }}
+                onChange={handleFileChange}
+              />
+              <Button
+                variant="outlined"
+                startIcon={<CloudUploadIcon />}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                {hasPhoto ? 'Change Photo' : 'Upload Photo'}
+              </Button>
+              <Typography variant="caption" color="text.secondary">
+                Upload an image or paste from clipboard (Ctrl+V / ⌘V).
+              </Typography>
             </Box>
+          </Box>
+
+          {uploadError && (
+            <Alert severity="error" onClose={() => setUploadError(null)}>
+              {uploadError}
+            </Alert>
           )}
 
           <TextField
@@ -205,16 +304,16 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
         </Box>
       </DialogContent>
       <DialogActions sx={{ p: 2 }}>
-        <Button onClick={onClose} color="inherit">
+        <Button onClick={onClose} color="inherit" disabled={busy}>
           Cancel
         </Button>
         <Button
           onClick={handleSubmit}
           variant="contained"
           color="primary"
-          disabled={loading}
+          disabled={busy || !hasPhoto}
         >
-          {loading ? <CircularProgress size={24} color="inherit" /> : 'Save Product'}
+          {busy ? <CircularProgress size={24} color="inherit" /> : 'Save Product'}
         </Button>
       </DialogActions>
     </Dialog>

@@ -11,7 +11,7 @@ from ..utils import auth0
 from ..utils.logger import logger
 
 def get_current_user(request: Request) -> dict:
-    token = request.cookies.get("token")
+    token = request.cookies.get(auth0.AUTH_COOKIE_NAME)
     payload = auth0.verify_token(token)
     if not payload or "sub" not in payload:
         raise HTTPException(

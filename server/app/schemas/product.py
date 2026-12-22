@@ -30,3 +30,12 @@ class Products(BaseModel):
     category: Category
     sizes: List[Size]
     image: str
+
+
+class PresignedUploadRequest(BaseModel):
+    content_type: str
+
+
+class PresignedUploadResponse(BaseModel):
+    upload_url: str
+    key: str

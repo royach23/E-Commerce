@@ -45,12 +45,16 @@ async def syncUser(
 ):
     try:
         auth_header = request.headers.get("Authorization", "")
-        token = auth_header.split(" ", 1)[1] if auth_header.startswith("Bearer ") else request.cookies.get("token")
+        token = (
+            auth_header.split(" ", 1)[1]
+            if auth_header.startswith("Bearer ")
+            else request.cookies.get(auth0.AUTH_COOKIE_NAME)
+        )
         current_user = auth0.verify_token(token)
         result = await userCrud.sync_or_create_user(current_user, db, profile_data=user_data)
         if token:
             response.set_cookie(
-                key="token",
+                key=auth0.AUTH_COOKIE_NAME,
                 value=token,
                 httponly=True,
                 samesite="lax",
@@ -65,7 +69,7 @@ async def syncUser(
 
 @router.post(path + "/logout", tags=['users'])
 async def logoutUser(response: Response):
-    response.delete_cookie(key="token", path="/")
+    response.delete_cookie(key=auth0.AUTH_COOKIE_NAME, path="/")
     return {"status": "ok"}
 
 @router.post(path + "/verify", tags=['users'])

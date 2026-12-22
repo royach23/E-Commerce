@@ -50,7 +50,9 @@ async def getTransaction(
     current_user: dict = Depends(userCrud.get_current_user)
 ):
     try:
-        return await _verify_transaction_owner(transaction_id, current_user, db)
+        tx = await _verify_transaction_owner(transaction_id, current_user, db)
+        transactionCrud.presign_transaction_products(tx.transaction_products, db)
+        return tx
     except HTTPException:
         raise
     except Exception as e:

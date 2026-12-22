@@ -1,12 +1,23 @@
 from ..enums.orderStatus import OrderStatus
 from ..models.transaction import Transaction
 from ..models.transactionProduct import TransactionProduct
+from ..utils import s3 as s3_utils
 from fastapi import HTTPException, status, Response
 from sqlalchemy.orm import joinedload
 from datetime import datetime
 import pytz
 
 from ..models.user import User
+
+def presign_transaction_products(transaction_products, db):
+    seen = set()
+    for tp in transaction_products or []:
+        p = tp.product
+        if p and id(p) not in seen:
+            seen.add(id(p))
+            if p in db:
+                db.expunge(p)
+            p.image = s3_utils.generate_presigned_get_url(p.image)
 
 async def getTransaction(transaction_id: int, db):
     transaction = db.query(Transaction).filter(Transaction.transaction_id == transaction_id).options(
@@ -21,12 +32,11 @@ async def getTransaction(transaction_id: int, db):
     return result
 
 async def getUserTransactions(user_id: str, db):
-    transaction = db.query(Transaction).filter(Transaction.user_id == user_id).options(
+    transactions = db.query(Transaction).filter(Transaction.user_id == user_id).options(
         joinedload(Transaction.transaction_products).joinedload(TransactionProduct.product)
-    ).order_by(Transaction.purchase_time.desc())
-    if not transaction:
-        return []
-    return transaction.all()
+    ).order_by(Transaction.purchase_time.desc()).all()
+    presign_transaction_products([tp for tx in transactions for tp in tx.transaction_products], db)
+    return transactions
 
 async def createTransaction(transaction, db):
     user = db.query(User).filter(User.user_id == transaction.user_id).first()
@@ -81,6 +91,7 @@ async def getAllTransactions(db):
     transactions = db.query(Transaction).options(
         joinedload(Transaction.transaction_products).joinedload(TransactionProduct.product)
     ).order_by(Transaction.purchase_time.desc()).all()
+    presign_transaction_products([tp for tx in transactions for tp in tx.transaction_products], db)
     return transactions
 
 async def updateTransactionStatus(transaction_id: int, order_status: OrderStatus, db):
@@ -88,4 +99,5 @@ async def updateTransactionStatus(transaction_id: int, order_status: OrderStatus
     transaction.order_status = order_status
     db.commit()
     db.refresh(transaction)
+    presign_transaction_products(transaction.transaction_products, db)
     return transaction

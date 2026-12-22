@@ -153,7 +153,7 @@ const UserDetailsPage: React.FC = () => {
   };
 
   return (
-    <Box sx={{ maxWidth: 600, margin: 'auto', mt: 4, p: 2 }}>
+    <Box sx={{ maxWidth: 'fit-content', margin: 'auto', mt: 4, p: 2 }}>
       <Card sx={{ backgroundColor: 'primary.light' }}>
         <CardContent>
           {!isEditing ? (
