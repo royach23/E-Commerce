@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { 
   Container, 
   Typography, 
@@ -9,13 +10,32 @@ import {
 import ProductCard from '../components/products/ProductCard';
 import SockHavenLogo from '../assets/logoNoBg.png';
 import { useProducts } from '../contexts/ProductContext';
+import { useUser } from '../contexts/UserContext';
+import { ProductService } from '../services/ProductService';
 import { useNavigate } from 'react-router-dom';
 
 const HomePage: React.FC = () => {
   const { products, loading, error } = useProducts();
+  const { user } = useUser();
   const navigate = useNavigate();
+  const [featuredRank, setFeaturedRank] = useState<Map<number, number>>(new Map());
 
-  const featuredSocks = products.slice(0, 3);
+  useEffect(() => {
+    let cancelled = false;
+    ProductService.getRecommendedIds()
+      .then((ids) => {
+        if (!cancelled) setFeaturedRank(new Map(ids.map((id, idx) => [id, idx])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  const featuredSocks = [...products]
+    .filter((p) => p.inStock)
+    .sort((a, b) => (featuredRank.get(a.productId) ?? Infinity) - (featuredRank.get(b.productId) ?? Infinity))
+    .slice(0, 3);
 
   if (loading) return <CircularProgress />;
   if (error) return <Typography color="error">{error}</Typography>;

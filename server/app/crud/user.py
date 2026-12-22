@@ -11,7 +11,7 @@ from ..utils import auth0
 from ..utils.logger import logger
 
 def get_current_user(request: Request) -> dict:
-    token = request.cookies.get("token")
+    token = request.cookies.get(auth0.AUTH_COOKIE_NAME)
     payload = auth0.verify_token(token)
     if not payload or "sub" not in payload:
         raise HTTPException(
@@ -117,6 +117,7 @@ async def deleteUser(user_id: str, current_user: dict, db):
         db.query(TransactionProduct).filter(TransactionProduct.transaction_id == tx.transaction_id).delete(synchronize_session=False)
         db.delete(tx)
 
+    db.flush()
     db.query(User).filter(User.user_id == target_id).delete(synchronize_session=False)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

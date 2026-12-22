@@ -5,6 +5,23 @@ import api from '../api/api'
 const PRODUCT_URL = `/product`;
 
 export const ProductService = {
+  async uploadProductImage(file: File): Promise<string> {
+    const contentType = file.type || 'image/jpeg';
+    const { data } = await api.post<{ upload_url: string; key: string }>(
+      `${PRODUCT_URL}/presigned-upload`,
+      { content_type: contentType },
+    );
+
+    const res = await fetch(data.upload_url, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: file,
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to upload image (HTTP ${res.status})`);
+    }
+    return data.key;
+  },
   async getAllProducts(): Promise<Product[]> {
     try {
       const response = await api.get(`${PRODUCT_URL}s`);
@@ -13,6 +30,11 @@ export const ProductService = {
       console.error('Error fetching products:', error);
       throw error;
     }
+  },
+
+  async getRecommendedIds(): Promise<number[]> {
+    const { data } = await api.get<number[]>('/recommendations/me/ids');
+    return data;
   },
 
   async getProductById(productId: number): Promise<Product> {

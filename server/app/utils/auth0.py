@@ -15,6 +15,7 @@ AUTH0_DOMAIN = raw_domain.replace("https://", "").replace("http://", "").rstrip(
 AUTH0_API_AUDIENCE = os.getenv("AUTH0_API_AUDIENCE", "").strip()
 AUTH0_ISSUER = f"https://{AUTH0_DOMAIN}/" if AUTH0_DOMAIN else ""
 AUTH0_ALGORITHMS = ["RS256"]
+AUTH_COOKIE_NAME = "ecommerce_token"
 
 # Cache JWKS for 1 hour
 _jwks_cache = None

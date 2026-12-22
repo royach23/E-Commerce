@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Container, 
   Typography, 
@@ -16,12 +16,28 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import ProductCard from '../components/products/ProductCard';
 import { useProducts } from '../contexts/ProductContext';
+import { useUser } from '../contexts/UserContext';
+import { ProductService } from '../services/ProductService';
 
 const Products: React.FC = () => {
   const { products, loading, error, searchProducts, fetchProducts } = useProducts();
+  const { user } = useUser();
   const [category, setCategory] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [searchTerm, setSearchTerm] = useState('');
+  const [featuredRank, setFeaturedRank] = useState<Map<number, number>>(new Map());
+
+  useEffect(() => {
+    let cancelled = false;
+    ProductService.getRecommendedIds()
+      .then((ids) => {
+        if (!cancelled) setFeaturedRank(new Map(ids.map((id, idx) => [id, idx])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const handleCategoryChange = (event: SelectChangeEvent) => {
     setCategory(event.target.value);
@@ -54,8 +70,11 @@ const Products: React.FC = () => {
           return a.price - b.price;
         case 'pricehigh':
           return b.price - a.price;
-        default:
-          return 0;
+        default: {
+          const rankA = featuredRank.get(a.productId) ?? Number.MAX_SAFE_INTEGER;
+          const rankB = featuredRank.get(b.productId) ?? Number.MAX_SAFE_INTEGER;
+          return rankA - rankB;
+        }
       }
     });
 
