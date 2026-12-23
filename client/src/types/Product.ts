@@ -7,6 +7,7 @@ export interface Product {
     category?: string;
     sizes?: string[];
     inStock: boolean;
+    tags?: string[];
   }
 
   export interface ProductJson {
@@ -18,6 +19,7 @@ export interface Product {
     category?: string;
     sizes?: string[];
     in_stock: boolean;
+    tags?: string[];
   }
 
   export function mapProductJsonToProduct(productJson: ProductJson): Product {
@@ -30,6 +32,7 @@ export interface Product {
       category: productJson.category,
       sizes: productJson.sizes,
       inStock: productJson.in_stock,
+      tags: productJson.tags ?? [],
     };
   }
 
