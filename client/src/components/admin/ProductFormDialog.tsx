@@ -18,6 +18,7 @@ import {
   Button,
   Grid2,
   Chip,
+  Autocomplete,
   CircularProgress,
   Alert
 } from '@mui/material';
@@ -28,9 +29,19 @@ import { ProductService } from '../../services/ProductService';
 const CATEGORIES = ['Casual', 'Winter', 'Formal', 'Sports'];
 const SIZES = ['S', 'M', 'L', 'XL'];
 
+const normalizeTags = (tags: string[]) =>
+  Array.from(
+    new Set(
+      tags
+        .map((t) => t.trim().toLowerCase().replace(/\s+/g, '-'))
+        .filter(Boolean)
+    )
+  );
+
 interface ProductFormDialogProps {
   open: boolean;
   product: Product | null;
+  availableTags?: string[];
   loading: boolean;
   onClose: () => void;
   onSave: (formData: Omit<Product, 'productId'>) => Promise<void>;
@@ -39,6 +50,7 @@ interface ProductFormDialogProps {
 export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
   open,
   product,
+  availableTags = [],
   loading,
   onClose,
   onSave
@@ -50,6 +62,7 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
     price: '',
     category: 'Casual',
     sizes: ['M'] as string[],
+    tags: [] as string[],
     inStock: true,
     image: ''
   });
@@ -70,6 +83,7 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
             price: String(product.price),
             category: product.category || 'Casual',
             sizes: product.sizes?.length ? product.sizes : ['M'],
+            tags: product.tags || [],
             inStock: product.inStock,
             image: product.image || ''
           }
@@ -79,6 +93,7 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
             price: '',
             category: 'Casual',
             sizes: ['M'],
+            tags: [],
             inStock: true,
             image: ''
           }
@@ -153,6 +168,7 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
       price: priceNum,
       category: formData.category,
       sizes: formData.sizes,
+      tags: normalizeTags(formData.tags),
       inStock: formData.inStock,
       image
     });
@@ -228,6 +244,28 @@ export const ProductFormDialog: React.FC<ProductFormDialogProps> = ({
               ))}
             </Select>
           </FormControl>
+
+          <Autocomplete
+            multiple
+            freeSolo
+            options={availableTags}
+            value={formData.tags}
+            onChange={(_, newValue) => setFormData({ ...formData, tags: normalizeTags(newValue) })}
+            renderTags={(value, getTagProps) =>
+              value.map((option, index) => {
+                const { key, ...tagProps } = getTagProps({ index });
+                return <Chip key={key} label={option} size="small" {...tagProps} />;
+              })
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Tags"
+                placeholder="Select or type a tag and press Enter"
+                helperText="Used for personalized sock recommendations (lowercase, hyphenated)."
+              />
+            )}
+          />
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             {imagePreview ? (

@@ -209,7 +209,20 @@ class TestCreateProductRoute(BaseRouteTestCase):
         stored = self.all_rows(Product)
         self.assertEqual(len(stored), 1)
         self.assertEqual(stored[0].image, "products/striped.png")
+        self.assertEqual(stored[0].tags, [])
         self.assertIsNone(self.redis.get("all_products"))
+
+    def test_returns_201_persists_and_returns_tags(self):
+        self.set_auth_cookie(ADMIN_TOKEN)
+
+        res = self.client.post(
+            "/product",
+            json=self._valid_payload(tags=["cotton", "striped", "everyday"]),
+        )
+
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()["tags"], ["cotton", "striped", "everyday"])
+        self.assertEqual(self.all_rows(Product)[0].tags, ["cotton", "striped", "everyday"])
 
     def test_returns_400_when_image_is_empty_or_external_url(self):
         self.set_auth_cookie(ADMIN_TOKEN)
@@ -337,6 +350,7 @@ class TestUpdateProductRoute(BaseRouteTestCase):
                 category=Category.CASUAL,
                 sizes=[Size.SMALL],
                 image="products/keep.jpg",
+                tags=["cotton", "crew"],
             )
         )
         self.redis.setex("all_products", 60, "[]")
@@ -355,9 +369,24 @@ class TestUpdateProductRoute(BaseRouteTestCase):
         # Omitted fields preserved
         self.assertEqual(body["description"], "Old Desc")
         self.assertEqual(body["category"], "Casual")
+        self.assertEqual(body["tags"], ["cotton", "crew"])
         self.assert_presigned_get_url(body["image"], "products/keep.jpg")
         self.assertTrue(self.s3_object_exists("products/keep.jpg"))
         self.assertIsNone(self.redis.get("all_products"))
+
+    def test_updates_and_clears_tags_as_admin(self):
+        self.seed(make_product(product_id=1, tags=["cotton", "crew"]))
+        self.set_auth_cookie(ADMIN_TOKEN)
+
+        res = self.client.put("/product/1", json={"tags": ["merino-wool", "hiking", "thermal"]})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["tags"], ["merino-wool", "hiking", "thermal"])
+        self.assertEqual(self.all_rows(Product)[0].tags, ["merino-wool", "hiking", "thermal"])
+
+        clear_res = self.client.put("/product/1", json={"tags": []})
+        self.assertEqual(clear_res.status_code, 200)
+        self.assertEqual(clear_res.json()["tags"], [])
+        self.assertEqual(self.all_rows(Product)[0].tags, [])
 
     def test_replaces_image_normalizes_key_and_deletes_old_unused_s3_image(self):
         self.upload_s3_object("products/old.jpg")

@@ -67,6 +67,11 @@ export const ProductsManagement: React.FC<ProductsManagementProps> = ({ onNotify
     }
   };
 
+  const availableTags = useMemo(
+    () => Array.from(new Set(products.flatMap((p) => p.tags || []))).sort(),
+    [products]
+  );
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       const matchesCategory =
@@ -236,6 +241,13 @@ export const ProductsManagement: React.FC<ProductsManagementProps> = ({ onNotify
                     <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 280 }} noWrap>
                       {product.description}
                     </Typography>
+                    {!!product.tags?.length && (
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5, maxWidth: 280 }}>
+                        {product.tags.map((tag) => (
+                          <Chip key={tag} label={tag} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
+                        ))}
+                      </Box>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -295,6 +307,7 @@ export const ProductsManagement: React.FC<ProductsManagementProps> = ({ onNotify
       <ProductFormDialog
         open={formDialogOpen}
         product={editingProduct}
+        availableTags={availableTags}
         loading={actionLoading}
         onClose={() => setFormDialogOpen(false)}
         onSave={handleSaveProduct}

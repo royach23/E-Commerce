@@ -75,6 +75,7 @@ export const ProductService = {
         category: product.category,
         sizes: product.sizes,
         image: product.image,
+        tags: product.tags ?? [],
       };
       const response = await api.post(PRODUCT_URL, payload);
       return mapProductJsonToProduct(response.data);
@@ -94,6 +95,7 @@ export const ProductService = {
       if (product.category !== undefined) payload.category = product.category;
       if (product.sizes !== undefined) payload.sizes = product.sizes;
       if (product.image !== undefined) payload.image = product.image;
+      if (product.tags !== undefined) payload.tags = product.tags;
 
       const response = await api.put(`${PRODUCT_URL}/${productId}`, payload);
       return mapProductJsonToProduct(response.data);
